@@ -67,17 +67,21 @@ abstract class AuthCodeFlow
 
 		$session = $this->session->getSection(self::SESSION_NAMESPACE);
 
-		// Possible CSRF attack
-		if (isset($session['state']) && $parameters['state'] !== $session['state']) {
-			unset($session['state']);
-			unset($session['redirect_uri']);
+		$state = $session['state'] ?? null;
+		$redirectUri ??= $session['redirect_uri'] ?? null;
 
+		// State is single use, drop it whatever the result is
+		unset($session['state']);
+		unset($session['redirect_uri']);
+
+		// Possible CSRF attack
+		if (!is_string($state) || $state === '' || !is_string($parameters['state']) || !hash_equals($state, $parameters['state'])) {
 			throw new PossibleCsrfAttackException();
 		}
 
 		$options = array_filter([
 			'code' => $parameters['code'],
-			'redirect_uri' => $redirectUri ?? $session['redirect_uri'] ?? null,
+			'redirect_uri' => $redirectUri,
 		], fn ($v) => $v !== null);
 
 		// Try to get an access token (using the authorization code grant)

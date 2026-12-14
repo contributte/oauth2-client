@@ -64,7 +64,15 @@ Toolkit::test(function (): void {
 
 	$sessionSection = Mockery::mock(SessionSection::class);
 	$sessionSection->shouldReceive('offsetExists')
+		->with('state')
+		->andReturn(true);
+	$sessionSection->shouldReceive('offsetExists')
+		->with('redirect_uri')
 		->andReturn(false);
+	$sessionSection->shouldReceive('offsetGet')
+		->with('state')
+		->andReturn('bar');
+	$sessionSection->shouldReceive('offsetUnset');
 
 	$session = Mockery::mock(Session::class);
 	$session->shouldReceive('getSection')
@@ -86,10 +94,14 @@ Toolkit::test(function (): void {
 	$sessionSection = Mockery::mock(SessionSection::class);
 	$sessionSection->shouldReceive('offsetExists')
 		->with('state')
-		->andReturn(false);
+		->andReturn(true);
 	$sessionSection->shouldReceive('offsetExists')
 		->with('redirect_uri')
 		->andReturn(true);
+	$sessionSection->shouldReceive('offsetGet')
+		->with('state')
+		->andReturn('bar');
+	$sessionSection->shouldReceive('offsetUnset');
 	$sessionSection->shouldReceive('offsetGet')
 		->with('redirect_uri')
 		->andReturn('https://localhost/redirect');
@@ -114,10 +126,14 @@ Toolkit::test(function (): void {
 	$sessionSection = Mockery::mock(SessionSection::class);
 	$sessionSection->shouldReceive('offsetExists')
 		->with('state')
-		->andReturn(false);
+		->andReturn(true);
 	$sessionSection->shouldReceive('offsetExists')
 		->with('redirect_uri')
 		->andReturn(true);
+	$sessionSection->shouldReceive('offsetGet')
+		->with('state')
+		->andReturn('bar');
+	$sessionSection->shouldReceive('offsetUnset');
 	$sessionSection->shouldReceive('offsetGet')
 		->with('redirect_uri')
 		->andReturn('https://localhost/redirect');
@@ -205,4 +221,53 @@ Toolkit::test(function (): void {
 	$flow = new TestAuthCodeFlow($provider, $session);
 
 	Assert::same('foo', $flow->getAuthorizationUrl('https://localhost/redirect_uri', ['state' => 'myState']));
+});
+
+// No stored state (new or expired session)
+Toolkit::test(function (): void {
+	$provider = Mockery::mock(AbstractProvider::class);
+	$provider->shouldNotReceive('getAccessToken');
+
+	$sessionSection = Mockery::mock(SessionSection::class);
+	$sessionSection->shouldReceive('offsetExists')
+		->andReturn(false);
+	$sessionSection->shouldReceive('offsetUnset');
+
+	$session = Mockery::mock(Session::class);
+	$session->shouldReceive('getSection')
+		->andReturn($sessionSection);
+
+	$flow = new TestAuthCodeFlow($provider, $session);
+
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['code' => 'foo', 'state' => 'bar']);
+	}, PossibleCsrfAttackException::class);
+});
+
+// Stored state is single use
+Toolkit::test(function (): void {
+	$provider = Mockery::mock(AbstractProvider::class);
+	$provider->shouldReceive('getAccessToken')
+		->andReturn(Mockery::mock(AccessTokenInterface::class));
+
+	$sessionSection = Mockery::mock(SessionSection::class);
+	$sessionSection->shouldReceive('offsetExists')
+		->andReturn(true);
+	$sessionSection->shouldReceive('offsetGet')
+		->andReturn('bar');
+	$sessionSection->shouldReceive('offsetUnset')
+		->with('state')
+		->once();
+	$sessionSection->shouldReceive('offsetUnset')
+		->with('redirect_uri')
+		->once();
+
+	$session = Mockery::mock(Session::class);
+	$session->shouldReceive('getSection')
+		->andReturn($sessionSection);
+
+	$flow = new TestAuthCodeFlow($provider, $session);
+	$flow->getAccessToken(['code' => 'foo', 'state' => 'bar']);
+
+	Mockery::close();
 });
