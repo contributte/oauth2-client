@@ -16,7 +16,7 @@
     }
   ],
   "require": {
-    "php": ">=8.2",
+    "php": ">=8.3",
     "league/oauth2-client": "^2.7.0",
     "nette/http": "^3.3.0"
   },
