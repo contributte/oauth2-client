@@ -2,12 +2,15 @@
 
 namespace Contributte\OAuth2Client\UI\Components;
 
+use Contributte\OAuth2Client\Exception\Runtime\CannotAuthenticateUserException;
 use Contributte\OAuth2Client\Flow\AuthCodeFlow;
+use GuzzleHttp\Exception\GuzzleException;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Provider\ResourceOwnerInterface;
 use League\OAuth2\Client\Token\AccessToken;
 use Nette\Application\UI\Control;
 use Nette\Bridges\ApplicationLatte\Template;
+use Throwable;
 use UnexpectedValueException;
 
 class GenericAuthControl extends Control
@@ -16,7 +19,7 @@ class GenericAuthControl extends Control
 	/** @var array<callable> */
 	public array $onAuthenticated = [];
 
-	/** @var array<callable> */
+	/** @var array<callable(Throwable|null): void> */
 	public array $onFailed = [];
 
 	private AuthCodeFlow $authCodeFlow;
@@ -24,6 +27,8 @@ class GenericAuthControl extends Control
 	private ?string $redirectUri = null;
 
 	private ?string $templatePath = null;
+
+	private ?Throwable $failure = null;
 
 	public function __construct(AuthCodeFlow $authCodeFlow, ?string $redirectUri = null)
 	{
@@ -57,14 +62,21 @@ class GenericAuthControl extends Control
 			}
 
 			$user = $this->authCodeFlow->getProvider()->getResourceOwner($accessToken);
-			$this->authenticationSucceed($accessToken, $user);
+		} catch (IdentityProviderException | CannotAuthenticateUserException | GuzzleException $e) {
+			// Do not hide the error, if nobody handles it
+			if ($this->onFailed === [] && !$e instanceof IdentityProviderException) {
+				throw $e;
+			}
 
-			return $user;
-		} catch (IdentityProviderException $e) {
+			$this->failure = $e;
 			$this->authenticationFailed();
+
+			return null;
 		}
 
-		return null;
+		$this->authenticationSucceed($accessToken, $user);
+
+		return $user;
 	}
 
 	public function render(): void
@@ -79,7 +91,7 @@ class GenericAuthControl extends Control
 
 	protected function authenticationFailed(): void
 	{
-		$this->onFailed();
+		$this->onFailed($this->failure);
 	}
 
 	protected function authenticationSucceed(AccessToken $accessToken, ResourceOwnerInterface $user): void
