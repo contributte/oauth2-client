@@ -4,6 +4,7 @@ namespace Contributte\OAuth2Client\Flow;
 
 use Contributte\OAuth2Client\Exception\Logical\InvalidArgumentException;
 use Contributte\OAuth2Client\Exception\Runtime\PossibleCsrfAttackException;
+use Contributte\OAuth2Client\Exception\Runtime\UserProbablyDeniedAccessException;
 use Contributte\OAuth2Client\Exception\RuntimeException;
 use League\OAuth2\Client\Provider\AbstractProvider;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
@@ -57,6 +58,10 @@ abstract class AuthCodeFlow
 	 */
 	public function getAccessToken(array $parameters, ?string $redirectUri = null): AccessTokenInterface
 	{
+		if (isset($parameters['error'])) {
+			throw new UserProbablyDeniedAccessException($parameters['error']);
+		}
+
 		if (!isset($parameters['code'])) {
 			throw new InvalidArgumentException('Missing "code" parameter');
 		}
