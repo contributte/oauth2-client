@@ -59,7 +59,7 @@ abstract class AuthCodeFlow
 	public function getAccessToken(array $parameters, ?string $redirectUri = null): AccessTokenInterface
 	{
 		if (isset($parameters['error'])) {
-			throw new UserProbablyDeniedAccessException($parameters['error']);
+			throw new UserProbablyDeniedAccessException(is_string($parameters['error']) ? $parameters['error'] : '');
 		}
 
 		if (!isset($parameters['code'])) {

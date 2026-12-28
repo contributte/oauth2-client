@@ -244,6 +244,15 @@ Toolkit::test(function (): void {
 	}, InvalidArgumentException::class, 'Missing "code" parameter');
 });
 
+// Provider returned an error which is not a string
+Toolkit::test(function (): void {
+	$flow = new TestAuthCodeFlow(new TestProvider(), Mockery::mock(Session::class));
+
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['error' => ['foo']]);
+	}, UserProbablyDeniedAccessException::class, '');
+});
+
 // No stored state (new or expired session)
 Toolkit::test(function (): void {
 	$provider = Mockery::mock(AbstractProvider::class);
