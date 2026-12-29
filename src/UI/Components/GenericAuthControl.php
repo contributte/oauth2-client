@@ -62,7 +62,7 @@ class GenericAuthControl extends Control
 			}
 
 			$user = $this->authCodeFlow->getProvider()->getResourceOwner($accessToken);
-		} catch (IdentityProviderException | CannotAuthenticateUserException | GuzzleException $e) {
+		} catch (IdentityProviderException | CannotAuthenticateUserException | GuzzleException | UnexpectedValueException $e) {
 			// Do not hide the error, if nobody handles it
 			if ($this->onFailed === [] && !$e instanceof IdentityProviderException) {
 				throw $e;

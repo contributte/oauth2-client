@@ -6,10 +6,14 @@ use Contributte\OAuth2Client\Exception\Logical\InvalidArgumentException;
 use Contributte\OAuth2Client\Exception\Runtime\PossibleCsrfAttackException;
 use Contributte\OAuth2Client\Exception\Runtime\UserProbablyDeniedAccessException;
 use Contributte\OAuth2Client\Flow\AuthCodeFlow;
+use Contributte\OAuth2Client\Flow\Google\GoogleAuthCodeFlow;
+use Contributte\OAuth2Client\Flow\Google\GoogleProvider;
 use Contributte\OAuth2Client\UI\Components\GenericAuthControl;
 use Contributte\Tester\Toolkit;
+use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as PsrRequest;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use League\OAuth2\Client\Provider\AbstractProvider;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Provider\GenericResourceOwner;
@@ -18,11 +22,14 @@ use Mockery;
 use Nette\Application\AbortException;
 use Nette\Application\Responses\RedirectResponse;
 use Nette\Http\Request;
+use Nette\Http\Session;
 use Nette\Http\UrlScript;
 use Tester\Assert;
 use Tester\Environment;
 use Tests\Fixtures\Presenter\TestPresenter;
+use Tests\Fixtures\SessionSectionFactory;
 use Throwable;
+use UnexpectedValueException;
 
 require_once __DIR__ . '/../../../bootstrap.php';
 
@@ -292,4 +299,33 @@ Toolkit::test(function (): void {
 	Assert::null($authControl->authorize());
 	Assert::same(1, $authControl->failures);
 	Assert::same(['invalid_grant'], $events->getArrayCopy());
+});
+
+// Provider is not available and returns an error page instead of JSON
+Toolkit::test(function (): void {
+	foreach ([500, 503] as $code) {
+		$httpClient = Mockery::mock(ClientInterface::class);
+		$httpClient->shouldReceive('send')
+			->andReturn(new PsrResponse($code, ['Content-Type' => 'text/html'], '<h1>Service Unavailable</h1>'));
+		$session = Mockery::mock(Session::class);
+		$session->shouldReceive('getSection')
+			->andReturn(SessionSectionFactory::create('bar'));
+		$flow = new GoogleAuthCodeFlow(new GoogleProvider([], ['httpClient' => $httpClient]), $session);
+
+		$events = new \ArrayObject();
+
+		$authControl = new GenericAuthControl($flow, 'https://localhost/redirect');
+		$authControl->onFailed[] = function (Throwable $e) use ($events): void {
+			$events[] = $e;
+		};
+		new TestPresenter($authControl, new Request(new UrlScript('https://localhost/redirect?code=foo&state=bar')));
+
+		Assert::null($authControl->authorize());
+		Assert::count(1, $events);
+		Assert::type(UnexpectedValueException::class, $events[0]);
+
+		// Error is not hidden without handler
+		$authControl->onFailed = [];
+		Assert::exception(static fn (): mixed => $authControl->authorize(), UnexpectedValueException::class);
+	}
 });
