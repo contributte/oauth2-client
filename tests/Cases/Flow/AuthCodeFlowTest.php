@@ -14,6 +14,7 @@ use Nette\Http\SessionSection;
 use Tester\Assert;
 use Tests\Fixtures\Flow\TestAuthCodeFlow;
 use Tests\Fixtures\Provider\TestProvider;
+use Tests\Fixtures\SessionSectionFactory;
 
 require_once __DIR__ . '/../../bootstrap.php';
 
@@ -251,6 +252,20 @@ Toolkit::test(function (): void {
 	Assert::exception(function () use ($flow): void {
 		$flow->getAccessToken(['error' => ['foo']]);
 	}, UserProbablyDeniedAccessException::class, '');
+});
+
+// State which is not a string does not match the stored one
+Toolkit::test(function (): void {
+	$provider = Mockery::mock(AbstractProvider::class);
+	$provider->shouldNotReceive('getAccessToken');
+	$session = Mockery::mock(Session::class);
+	$session->shouldReceive('getSection')
+		->andReturn(SessionSectionFactory::create('bar'));
+	$flow = new TestAuthCodeFlow($provider, $session);
+
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['code' => 'foo', 'state' => ['bar']]);
+	}, PossibleCsrfAttackException::class);
 });
 
 // No stored state (new or expired session)
