@@ -207,10 +207,10 @@ class SignPresenter extends Presenter
 			$this->presenter->link('//:Sign:googleAuthorize')
 		);
 		$authControl->setTemplate(__DIR__ . "/googleAuthLatte.latte");
-		$authControl->onAuthenticate[] = function(AccessToken $accessToken, GoogleUser $user) {
+		$authControl->onAuthenticated[] = function(AccessToken $accessToken, GoogleUser $user) {
 			// TODO - try sign in user with it's email ($owner->getEmail())
 		}
-		$authControl->onFail[] = function() {
+		$authControl->onFailed[] = function(\Throwable $e) {
 			// TODO - Identity provider failure, cannot get information about user
 		}
 		return $authControl;

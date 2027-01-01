@@ -4,6 +4,7 @@ namespace Tests\Cases\Flow;
 
 use Contributte\OAuth2Client\Exception\Logical\InvalidArgumentException;
 use Contributte\OAuth2Client\Exception\Runtime\PossibleCsrfAttackException;
+use Contributte\OAuth2Client\Exception\Runtime\UserProbablyDeniedAccessException;
 use Contributte\Tester\Toolkit;
 use League\OAuth2\Client\Provider\AbstractProvider;
 use League\OAuth2\Client\Token\AccessTokenInterface;
@@ -13,6 +14,7 @@ use Nette\Http\SessionSection;
 use Tester\Assert;
 use Tests\Fixtures\Flow\TestAuthCodeFlow;
 use Tests\Fixtures\Provider\TestProvider;
+use Tests\Fixtures\SessionSectionFactory;
 
 require_once __DIR__ . '/../../bootstrap.php';
 
@@ -221,6 +223,49 @@ Toolkit::test(function (): void {
 	$flow = new TestAuthCodeFlow($provider, $session);
 
 	Assert::same('foo', $flow->getAuthorizationUrl('https://localhost/redirect_uri', ['state' => 'myState']));
+});
+
+// Provider returned an error, the other parameters are not checked
+Toolkit::test(function (): void {
+	$session = Mockery::mock(Session::class);
+	$session->shouldNotReceive('getSection');
+	$provider = Mockery::mock(AbstractProvider::class);
+	$provider->shouldNotReceive('getAccessToken');
+	$flow = new TestAuthCodeFlow($provider, $session);
+
+	foreach ([[], ['state' => 'bar'], ['code' => 'foo', 'state' => 'bar']] as $parameters) {
+		Assert::exception(function () use ($flow, $parameters): void {
+			$flow->getAccessToken(['error' => 'access_denied'] + $parameters);
+		}, UserProbablyDeniedAccessException::class, 'access_denied');
+	}
+
+	// Parameter without value is not an error
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['error' => null]);
+	}, InvalidArgumentException::class, 'Missing "code" parameter');
+});
+
+// Provider returned an error which is not a string
+Toolkit::test(function (): void {
+	$flow = new TestAuthCodeFlow(new TestProvider(), Mockery::mock(Session::class));
+
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['error' => ['foo']]);
+	}, UserProbablyDeniedAccessException::class, '');
+});
+
+// State which is not a string does not match the stored one
+Toolkit::test(function (): void {
+	$provider = Mockery::mock(AbstractProvider::class);
+	$provider->shouldNotReceive('getAccessToken');
+	$session = Mockery::mock(Session::class);
+	$session->shouldReceive('getSection')
+		->andReturn(SessionSectionFactory::create('bar'));
+	$flow = new TestAuthCodeFlow($provider, $session);
+
+	Assert::exception(function () use ($flow): void {
+		$flow->getAccessToken(['code' => 'foo', 'state' => ['bar']]);
+	}, PossibleCsrfAttackException::class);
 });
 
 // No stored state (new or expired session)
