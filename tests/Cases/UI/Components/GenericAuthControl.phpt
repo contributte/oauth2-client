@@ -301,12 +301,19 @@ Toolkit::test(function (): void {
 	Assert::same(['invalid_grant'], $events->getArrayCopy());
 });
 
-// Provider is not available and returns an error page instead of JSON
+// Provider is not available and returns an error page or JSON without access token
 Toolkit::test(function (): void {
-	foreach ([500, 503] as $code) {
+	$responses = [
+		[500, 'text/html', '<h1>Internal Server Error</h1>'],
+		[503, 'text/html', '<h1>Service Unavailable</h1>'],
+		[503, 'application/json', '{"message":"Service Unavailable"}'],
+		[200, 'application/json', '{}'],
+	];
+
+	foreach ($responses as [$code, $contentType, $body]) {
 		$httpClient = Mockery::mock(ClientInterface::class);
 		$httpClient->shouldReceive('send')
-			->andReturn(new PsrResponse($code, ['Content-Type' => 'text/html'], '<h1>Service Unavailable</h1>'));
+			->andReturnUsing(static fn (): PsrResponse => new PsrResponse($code, ['Content-Type' => $contentType], $body));
 		$session = Mockery::mock(Session::class);
 		$session->shouldReceive('getSection')
 			->andReturn(SessionSectionFactory::create('bar'));

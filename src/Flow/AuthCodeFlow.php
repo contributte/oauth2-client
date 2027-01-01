@@ -11,6 +11,7 @@ use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 use League\OAuth2\Client\Token\AccessToken;
 use League\OAuth2\Client\Token\AccessTokenInterface;
 use Nette\Http\Session;
+use UnexpectedValueException;
 
 abstract class AuthCodeFlow
 {
@@ -55,6 +56,7 @@ abstract class AuthCodeFlow
 	 * @param mixed[] $parameters
 	 * @return AccessToken|AccessTokenInterface
 	 * @throws IdentityProviderException
+	 * @throws UnexpectedValueException
 	 */
 	public function getAccessToken(array $parameters, ?string $redirectUri = null): AccessTokenInterface
 	{
@@ -90,7 +92,12 @@ abstract class AuthCodeFlow
 		], fn ($v) => $v !== null);
 
 		// Try to get an access token (using the authorization code grant)
-		return $this->provider->getAccessToken('authorization_code', $options);
+		try {
+			return $this->provider->getAccessToken('authorization_code', $options);
+		} catch (\InvalidArgumentException $e) {
+			// Response without valid access token, which is not recognized as an error by the provider (e.g. JSON with status 503)
+			throw new UnexpectedValueException('Provider returned invalid response to request for access token', 0, $e);
+		}
 	}
 
 	public function getProvider(): AbstractProvider
