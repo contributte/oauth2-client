@@ -2,7 +2,7 @@
 
 <p align=center>
     <a href="https://github.com/contributte/oauth2-client/actions"><img src="https://badgen.net/github/checks/contributte/oauth2-client"></a>
-    <a href="https://coveralls.io/r/contributte/oauth2-client"><img src="https://badgen.net/coveralls/c/github/contributte/oauth2-client"></a>
+    <a href="https://codecov.io/gh/contributte/oauth2-client"><img src="https://badgen.net/codecov/c/github/contributte/oauth2-client"></a>
     <a href="https://packagist.org/packages/contributte/oauth2-client"><img src="https://badgen.net/packagist/dm/contributte/oauth2-client"></a>
     <a href="https://packagist.org/packages/contributte/oauth2-client"><img src="https://badgen.net/packagist/v/contributte/oauth2-client"></a>
 </p>
